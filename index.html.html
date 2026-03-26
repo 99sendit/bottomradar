@@ -1,0 +1,1512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BottomRadar.io — Live Memecoin Sell Exhaustion Detector</title>
+<meta name="description" content="BottomRadar.io detects when a memecoin has bottomed out and sell pressure has peaked. Live OHLCV analysis across 14 scenarios using DexScreener and GeckoTerminal data.">
+<meta name="keywords" content="memecoin bottom detector, sell pressure, crypto bottom, dex screener, meme coin analysis, RSI oversold, capitulation">
+<meta name="author" content="BottomRadar.io">
+<link rel="canonical" href="https://bottomradar.io">
+<!-- Open Graph -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://bottomradar.io">
+<meta property="og:title" content="BottomRadar.io — Live Memecoin Bottom Detector">
+<meta property="og:description" content="Real-time sell pressure exhaustion detector for memecoins. 10-signal engine, 14 pattern scenarios, multi-timeframe confluence. Powered by DexScreener + GeckoTerminal.">
+<meta property="og:image" content="https://bottomradar.io/og.png">
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@bottomradar_io">
+<meta name="twitter:title" content="BottomRadar.io — Live Memecoin Bottom Detector">
+<meta name="twitter:description" content="Detect when sell pressure peaks on any memecoin. Live OHLCV, 14 scenarios, multi-TF confluence.">
+<meta name="twitter:image" content="https://bottomradar.io/og.png">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap');
+:root{--bg:#080b10;--s1:#0e1118;--s2:#141821;--s3:#1a1f2e;--s4:#202638;--bd:rgba(255,255,255,0.07);--bd2:rgba(255,255,255,0.13);--tx:#dde1eb;--mt:#5a6275;--ac:#00dfa2;--ac2:#7b6cf0;--dg:#ff3d5e;--wn:#ffb020;--in:#35b8f8;--mono:'Space Mono',monospace;--sans:'DM Sans',sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--tx);font-family:var(--sans);font-size:14px;min-height:100vh}
+.hdr{padding:13px 22px;border-bottom:1px solid var(--bd);background:var(--s1);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;gap:12px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-icon{width:30px;height:30px;background:linear-gradient(135deg,var(--ac),var(--ac2));border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+.logo-name{font-family:var(--mono);font-size:13px;font-weight:700;letter-spacing:.5px}
+.logo-sub{font-size:10px;color:var(--mt)}
+.hdr-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pill{display:flex;align-items:center;gap:5px;border-radius:20px;padding:4px 10px;font-size:10px;font-family:var(--mono);border:1px solid}
+.pill-green{background:rgba(0,223,162,.1);border-color:rgba(0,223,162,.25);color:var(--ac)}
+.pill-gray{background:rgba(90,98,117,.08);border-color:rgba(90,98,117,.2);color:var(--mt)}
+.dot-pulse{width:6px;height:6px;border-radius:50%;background:var(--ac);animation:blink 1.5s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+.main{padding:18px 22px;max-width:1440px;margin:0 auto}
+
+/* Search bar */
+.tbar{background:var(--s1);border:1px solid var(--bd2);border-radius:12px;padding:14px 18px;margin-bottom:18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tbar label{font-size:10px;color:var(--mt);font-family:var(--mono);text-transform:uppercase;letter-spacing:.8px;white-space:nowrap}
+.tbar input,.tbar select{background:var(--s2);border:1px solid var(--bd2);border-radius:7px;color:var(--tx);font-family:var(--mono);font-size:12px;padding:7px 11px;outline:none;transition:border-color .2s}
+.tbar input:focus,.tbar select:focus{border-color:var(--ac2)}
+.search-wrap{position:relative;flex:1;min-width:220px}
+.search-wrap input{width:100%}
+.search-results{position:absolute;top:100%;left:0;right:0;background:var(--s2);border:1px solid var(--bd2);border-radius:8px;margin-top:4px;z-index:200;max-height:260px;overflow-y:auto}
+.sr-item{padding:10px 13px;cursor:pointer;border-bottom:1px solid var(--bd);transition:background .15s;display:flex;align-items:center;gap:10px}
+.sr-item:last-child{border-bottom:none}
+.sr-item:hover{background:var(--s3)}
+.sr-icon{width:28px;height:28px;border-radius:50%;object-fit:cover;flex-shrink:0;background:var(--s3)}
+.sr-icon-ph{width:28px;height:28px;border-radius:50%;background:var(--s3);display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0;color:var(--mt)}
+.sr-info{flex:1;min-width:0}
+.sr-name{font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sr-meta{font-size:10px;color:var(--mt);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sr-price{font-family:var(--mono);font-size:11px;text-align:right;flex-shrink:0}
+.sr-change{font-size:10px;font-family:var(--mono)}
+
+.btn{background:var(--ac2);color:#fff;border:none;border-radius:7px;padding:8px 16px;font-family:var(--mono);font-size:11px;cursor:pointer;transition:opacity .15s,transform .1s;font-weight:700;letter-spacing:.5px;white-space:nowrap}
+.btn:hover{opacity:.85}.btn:active{transform:scale(.97)}
+.btn-out{background:transparent;border:1px solid var(--bd2);color:var(--mt)}
+.btn-out:hover{border-color:var(--ac);color:var(--ac)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+
+/* Token info strip */
+.token-strip{background:var(--s1);border:1px solid var(--bd);border-radius:10px;padding:11px 16px;margin-bottom:16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.tok-icon{width:36px;height:36px;border-radius:50%;object-fit:cover;flex-shrink:0;background:var(--s3)}
+.tok-icon-ph{width:36px;height:36px;border-radius:50%;background:var(--s3);display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--mt);flex-shrink:0}
+.tok-name{font-size:15px;font-weight:600}
+.tok-addr{font-family:var(--mono);font-size:10px;color:var(--mt)}
+.tok-badges{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.tok-badge{font-size:10px;font-family:var(--mono);padding:3px 8px;border-radius:4px;border:1px solid}
+
+/* Loading overlay */
+.loading-overlay{display:none;position:fixed;inset:0;background:rgba(8,11,16,.85);z-index:500;align-items:center;justify-content:center;flex-direction:column;gap:14px}
+.loading-overlay.show{display:flex}
+.spinner{width:36px;height:36px;border:3px solid var(--s4);border-top-color:var(--ac2);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-msg{font-family:var(--mono);font-size:12px;color:var(--mt)}
+
+/* Error banner */
+.err-banner{background:rgba(255,61,94,.07);border:1px solid rgba(255,61,94,.25);border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:12px;color:var(--dg);display:none;font-family:var(--mono)}
+
+/* Signal banner */
+.sig-banner{border-radius:12px;padding:14px 18px;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;transition:all .4s;border:1px solid}
+.sig-banner.no-sig{background:rgba(90,98,117,.07);border-color:rgba(90,98,117,.2)}
+.sig-banner.bear{background:rgba(255,61,94,.07);border-color:rgba(255,61,94,.25)}
+.sig-banner.weak{background:rgba(255,176,32,.07);border-color:rgba(255,176,32,.25)}
+.sig-banner.watch{background:rgba(53,184,248,.07);border-color:rgba(53,184,248,.25)}
+.sig-banner.strong{background:rgba(0,223,162,.07);border-color:rgba(0,223,162,.28);box-shadow:0 0 20px rgba(0,223,162,.08)}
+.sig-left{display:flex;align-items:center;gap:14px}
+.sig-emoji{font-size:26px}
+.sig-label{font-family:var(--mono);font-size:10px;color:var(--mt);text-transform:uppercase;letter-spacing:1px;margin-bottom:3px}
+.sig-text{font-size:16px;font-weight:600;font-family:var(--mono)}
+.sig-text.no-sig{color:var(--mt)}.sig-text.bear{color:var(--dg)}.sig-text.weak{color:var(--wn)}.sig-text.watch{color:var(--in)}.sig-text.strong{color:var(--ac)}
+.conf-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.conf-lbl{font-size:10px;color:var(--mt);font-family:var(--mono)}
+.conf-track{width:165px;height:8px;background:var(--s4);border-radius:4px;overflow:hidden}
+.conf-fill{height:100%;border-radius:4px;transition:width .6s cubic-bezier(.4,0,.2,1),background .4s}
+.conf-pct{font-family:var(--mono);font-size:14px;font-weight:700;min-width:40px}
+
+/* MTF bar */
+.mtf-bar{background:var(--s1);border:1px solid var(--bd);border-radius:10px;padding:12px 16px;margin-bottom:18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.mtf-lbl{font-size:10px;color:var(--mt);font-family:var(--mono);text-transform:uppercase;letter-spacing:.8px;white-space:nowrap}
+.mtf-items{display:flex;gap:7px;flex-wrap:wrap;flex:1}
+.mtf-item{display:flex;align-items:center;gap:7px;background:var(--s2);border:1px solid var(--bd);border-radius:7px;padding:5px 10px}
+.mtf-tf{font-family:var(--mono);font-size:10px;color:var(--mt);width:26px}
+.mtf-bar-wrap{width:70px;height:4px;background:var(--s4);border-radius:2px;overflow:hidden}
+.mtf-bar-fill{height:100%;border-radius:2px;transition:width .5s}
+.mtf-pct{font-family:var(--mono);font-size:10px;min-width:28px}
+.mtf-status{font-size:10px;min-width:55px}
+.mtf-info{font-size:10px;color:var(--mt);font-family:var(--mono);margin-left:auto;white-space:nowrap}
+
+/* Metrics */
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:10px;margin-bottom:18px}
+.mc{background:var(--s1);border:1px solid var(--bd);border-radius:10px;padding:12px 14px;transition:border-color .2s}
+.mc:hover{border-color:var(--bd2)}
+.mc-lbl{font-size:10px;color:var(--mt);font-family:var(--mono);text-transform:uppercase;letter-spacing:.8px;margin-bottom:5px}
+.mc-val{font-family:var(--mono);font-size:18px;font-weight:700;margin-bottom:3px}
+.mc-sub{font-size:11px;color:var(--mt)}
+.up{color:var(--ac)}.down{color:var(--dg)}.neutral{color:var(--mt)}
+
+/* Charts */
+.charts-row{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-bottom:14px}
+@media(max-width:900px){.charts-row{grid-template-columns:1fr}}
+.cc{background:var(--s1);border:1px solid var(--bd);border-radius:12px;padding:15px}
+.cc-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.cc-name{font-family:var(--mono);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--mt)}
+.badge{font-size:10px;font-family:var(--mono);padding:3px 8px;border-radius:4px;border:1px solid}
+.b-g{background:rgba(0,223,162,.1);border-color:rgba(0,223,162,.3);color:var(--ac)}
+.b-r{background:rgba(255,61,94,.1);border-color:rgba(255,61,94,.3);color:var(--dg)}
+.b-y{background:rgba(255,176,32,.1);border-color:rgba(255,176,32,.3);color:var(--wn)}
+.b-b{background:rgba(53,184,248,.1);border-color:rgba(53,184,248,.3);color:var(--in)}
+.b-gr{background:rgba(90,98,117,.1);border-color:rgba(90,98,117,.2);color:var(--mt)}
+.b-p{background:rgba(123,108,240,.1);border-color:rgba(123,108,240,.3);color:var(--ac2)}
+
+/* Indicators */
+.ind-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:14px}
+@media(max-width:900px){.ind-row{grid-template-columns:1fr}}
+.ic{background:var(--s1);border:1px solid var(--bd);border-radius:12px;padding:15px}
+.sec{font-family:var(--mono);font-size:10px;color:var(--mt);text-transform:uppercase;letter-spacing:.8px;margin-bottom:10px}
+.gauge-wrap{display:flex;flex-direction:column;align-items:center;gap:6px}
+.gauge-lbl{font-size:11px;color:var(--mt);text-align:center;line-height:1.4;max-width:180px}
+.chk-list{display:flex;flex-direction:column;gap:5px}
+.chk-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;background:var(--s2)}
+.chk-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.chk-dot.on{background:var(--ac);box-shadow:0 0 5px var(--ac)}
+.chk-dot.off{background:var(--s4);border:1px solid var(--bd2)}
+.chk-name{font-size:11px;flex:1;line-height:1.3}
+.chk-val{font-family:var(--mono);font-size:10px;color:var(--mt)}
+.ob-track{height:22px;border-radius:6px;overflow:hidden;display:flex;margin:8px 0 5px;font-size:10px;font-family:var(--mono)}
+.ob-b{background:rgba(0,223,162,.28);display:flex;align-items:center;justify-content:center;color:var(--ac);font-weight:700;transition:width .5s}
+.ob-s{background:rgba(255,61,94,.22);display:flex;align-items:center;justify-content:center;color:var(--dg);font-weight:700;transition:width .5s}
+.vp-bars{display:flex;flex-direction:column;gap:4px}
+.vp-row{display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:10px}
+.vp-price{color:var(--mt);width:62px;text-align:right}
+.vp-track{flex:1;height:10px;background:var(--s3);border-radius:3px;overflow:hidden;position:relative}
+.vp-b{height:100%;border-radius:3px;background:rgba(0,223,162,.5);transition:width .5s}
+.vp-s{position:absolute;right:0;top:0;height:100%;background:rgba(255,61,94,.4);border-radius:3px}
+.vp-n{color:var(--mt);width:38px;font-size:9px}
+
+/* Scenario panel */
+.scen-panel{background:var(--s1);border:1px solid var(--bd);border-radius:12px;padding:15px;margin-bottom:14px}
+.scen-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:8px;margin-top:10px}
+.scen-card{background:var(--s2);border:1px solid var(--bd);border-radius:8px;padding:9px 11px;transition:all .2s}
+.scen-card.top{border-color:var(--ac2);background:rgba(123,108,240,.07)}
+.scen-card.detected{border-color:var(--ac);background:rgba(0,223,162,.06)}
+.scen-name{font-size:11px;font-weight:500;margin-bottom:3px;display:flex;justify-content:space-between;align-items:center}
+.scen-desc{font-size:10px;color:var(--mt);line-height:1.4;margin-bottom:5px}
+.scen-foot{font-size:9px;font-family:var(--mono)}
+
+/* Two col */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+@media(max-width:700px){.two-col{grid-template-columns:1fr}}
+.al-scroll{max-height:155px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;margin-top:9px}
+.al-row{display:flex;align-items:flex-start;gap:8px;padding:7px 9px;border-radius:7px;font-size:11px;border:1px solid;animation:sli .3s ease}
+@keyframes sli{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+.al-green{background:rgba(0,223,162,.05);border-color:rgba(0,223,162,.18)}
+.al-yellow{background:rgba(255,176,32,.05);border-color:rgba(255,176,32,.18)}
+.al-blue{background:rgba(53,184,248,.05);border-color:rgba(53,184,248,.18)}
+.al-red{background:rgba(255,61,94,.05);border-color:rgba(255,61,94,.18)}
+.al-gray{background:rgba(90,98,117,.05);border-color:rgba(90,98,117,.12)}
+.al-time{font-family:var(--mono);font-size:9px;color:var(--mt);flex-shrink:0;margin-top:1px}
+.al-msg{flex:1;line-height:1.5}
+.thresh-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:9px}
+.tr-row{display:flex;flex-direction:column;gap:5px}
+.tr-lbl{font-size:10px;color:var(--mt);font-family:var(--mono);display:flex;justify-content:space-between}
+.tr-lbl span{color:var(--tx)}
+input[type=range]{-webkit-appearance:none;width:100%;height:4px;background:var(--s4);border-radius:2px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:var(--ac2);cursor:pointer;border:2px solid var(--s1)}
+.ctrl-row{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.ctrl-grp{display:flex;gap:2px}
+.cb{background:var(--s1);border:1px solid var(--bd);color:var(--mt);border-radius:6px;padding:5px 10px;font-family:var(--mono);font-size:10px;cursor:pointer;transition:all .15s}
+.cb.on{background:var(--s3);border-color:var(--ac2);color:var(--tx)}
+.cb:hover{border-color:var(--bd2);color:var(--tx)}
+.spacer{flex:1}
+.ts-info{font-size:10px;color:var(--mt);font-family:var(--mono)}
+::-webkit-scrollbar{width:3px}::-webkit-scrollbar-track{background:var(--s1)}::-webkit-scrollbar-thumb{background:var(--s3);border-radius:2px}
+
+/* Data source credit */
+.data-credit{font-size:10px;color:var(--mt);font-family:var(--mono);text-align:center;padding:12px 0 4px;opacity:.6}
+.data-credit a{color:var(--mt);text-decoration:none}
+.data-credit a:hover{color:var(--ac)}
+
+/* Placeholder state */
+.placeholder-msg{text-align:center;padding:60px 20px;color:var(--mt);font-size:13px;line-height:1.8}
+.placeholder-msg .big{font-size:32px;margin-bottom:12px}
+.placeholder-msg code{font-family:var(--mono);font-size:11px;background:var(--s2);padding:3px 7px;border-radius:4px;color:var(--ac)}
+</style>
+</head>
+<body>
+
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spinner"></div>
+  <div class="loading-msg" id="loadingMsg">Searching pairs...</div>
+</div>
+
+<div class="hdr">
+  <div class="logo">
+    <div class="logo-icon">📉</div>
+    <div>
+      <div class="logo-name">BOTTOMRADAR<span style="color:var(--ac)">.IO</span></div>
+      <div class="logo-sub">bottomradar.io · Live · DexScreener + GeckoTerminal · 14 Scenarios</div>
+    </div>
+  </div>
+  <div class="hdr-right">
+    <div class="pill pill-gray" id="scenarioTag">No token loaded</div>
+    <div class="pill pill-green" id="liveTag" style="display:none"><div class="dot-pulse"></div>LIVE</div>
+    <div class="pill pill-gray" id="simTag">SIM MODE</div>
+  </div>
+</div>
+
+<div class="main">
+
+<!-- Search bar -->
+<div class="tbar">
+  <label>Token / Address</label>
+  <div class="search-wrap">
+    <input type="text" id="tokenInput" placeholder="Search: PEPE, BONK, or paste address..." autocomplete="off"
+      oninput="onSearchInput(this.value)" onkeydown="onSearchKey(event)" />
+    <div class="search-results" id="searchResults" style="display:none"></div>
+  </div>
+  <label>Timeframe</label>
+  <select id="tfSelect" onchange="onTFChange(this.value)">
+    <option value="1m">1m</option>
+    <option value="5m" selected>5m</option>
+    <option value="15m">15m</option>
+    <option value="1h">1h</option>
+    <option value="6h">6h</option>
+    <option value="12h">12h</option>
+  </select>
+  <button class="btn" id="analyzeBtn" onclick="analyzeToken()">⚡ ANALYZE</button>
+  <button class="btn btn-out" id="refreshBtn" onclick="refreshLive()" style="display:none">↻ Refresh</button>
+  <button class="btn btn-out" onclick="loadDemo()">Demo</button>
+</div>
+
+<div class="err-banner" id="errBanner"></div>
+
+<!-- Token strip (hidden until loaded) -->
+<div class="token-strip" id="tokenStrip" style="display:none">
+  <div class="tok-icon-ph" id="tokIconWrap">?</div>
+  <div>
+    <div class="tok-name" id="tokName">—</div>
+    <div class="tok-addr" id="tokAddr">—</div>
+  </div>
+  <div class="tok-badges" id="tokBadges"></div>
+</div>
+
+<!-- Signal Banner -->
+<div class="sig-banner no-sig" id="signalBanner">
+  <div class="sig-left">
+    <div class="sig-emoji" id="sigEmoji">📊</div>
+    <div>
+      <div class="sig-label">Bottom Signal</div>
+      <div class="sig-text no-sig" id="sigText">Search for a token to begin live analysis</div>
+      <div style="font-size:11px;color:var(--mt);margin-top:3px" id="sigSub"></div>
+    </div>
+  </div>
+  <div class="conf-row">
+    <div class="conf-lbl">CONFIDENCE</div>
+    <div class="conf-track"><div class="conf-fill" id="confFill" style="width:0%;background:var(--mt)"></div></div>
+    <div class="conf-pct" id="confPct" style="color:var(--mt)">0%</div>
+  </div>
+</div>
+
+<!-- Placeholder -->
+<div id="placeholder" class="placeholder-msg">
+  <div class="big">📉</div>
+  <div style="font-family:var(--mono);font-size:18px;font-weight:700;margin-bottom:8px;color:var(--tx)">BOTTOMRADAR<span style="color:var(--ac)">.IO</span></div>
+  Search any memecoin by name or contract address to detect when sell pressure has peaked.<br>
+  Try <code>PEPE</code>, <code>BONK</code>, <code>WIF</code>, <code>BRETT</code>, or paste a token address.<br><br>
+  <span style="font-size:11px">Powered by DexScreener + GeckoTerminal · bottomradar.io</span>
+</div>
+
+<!-- Main content (hidden until loaded) -->
+<div id="mainContent" style="display:none">
+
+<!-- MTF bar -->
+<div class="mtf-bar">
+  <div class="mtf-lbl">Multi-TF</div>
+  <div class="mtf-items" id="mtfItems"></div>
+  <div class="mtf-info" id="mtfInfo">—</div>
+</div>
+
+<!-- Metrics -->
+<div class="metrics">
+  <div class="mc"><div class="mc-lbl">Price</div><div class="mc-val" id="mPrice">—</div><div class="mc-sub" id="mPriceSub">—</div></div>
+  <div class="mc"><div class="mc-lbl">ATH Drop (range)</div><div class="mc-val down" id="mDrop">—</div><div class="mc-sub" id="mDropSub">—</div></div>
+  <div class="mc"><div class="mc-lbl">RSI (14)</div><div class="mc-val" id="mRSI">—</div><div class="mc-sub" id="mRSISub">—</div></div>
+  <div class="mc"><div class="mc-lbl">Stoch RSI</div><div class="mc-val" id="mStoch">—</div><div class="mc-sub" id="mStochSub">—</div></div>
+  <div class="mc"><div class="mc-lbl">Volume 24h</div><div class="mc-val" id="mVol">—</div><div class="mc-sub" id="mVolSub">—</div></div>
+  <div class="mc"><div class="mc-lbl">Exhaustion</div><div class="mc-val" id="mExh">—</div><div class="mc-sub" id="mExhSub">—</div></div>
+  <div class="mc"><div class="mc-lbl">VWAP Dev</div><div class="mc-val" id="mVwap">—</div><div class="mc-sub" id="mVwapSub">—</div></div>
+  <div class="mc"><div class="mc-lbl">Liquidity</div><div class="mc-val" id="mLiq">—</div><div class="mc-sub" id="mLiqSub">—</div></div>
+</div>
+
+<!-- View controls -->
+<div class="ctrl-row">
+  <div class="ctrl-grp">
+    <button class="cb on" onclick="setView('price',this)">Price</button>
+    <button class="cb" onclick="setView('volume',this)">Volume</button>
+    <button class="cb" onclick="setView('rsi',this)">RSI</button>
+    <button class="cb" onclick="setView('stoch',this)">Stoch RSI</button>
+    <button class="cb" onclick="setView('macd',this)">MACD</button>
+    <button class="cb" onclick="setView('obv',this)">OBV</button>
+  </div>
+  <div class="spacer"></div>
+  <div class="ts-info" id="lastUpdate">—</div>
+</div>
+
+<!-- Charts -->
+<div class="charts-row">
+  <div class="cc">
+    <div class="cc-head"><div class="cc-name" id="mainChartTitle">PRICE ACTION</div><div class="badge b-gr" id="mainBadge">—</div></div>
+    <div style="position:relative;height:210px"><canvas id="mainChart"></canvas></div>
+  </div>
+  <div class="cc">
+    <div class="cc-head"><div class="cc-name">SELL PRESSURE INDEX</div><div class="badge b-gr" id="spiBadge">—</div></div>
+    <div style="position:relative;height:210px"><canvas id="spiChart"></canvas></div>
+  </div>
+</div>
+
+<!-- Indicators -->
+<div class="ind-row">
+  <div class="ic">
+    <div class="sec">Seller Exhaustion Gauge</div>
+    <div class="gauge-wrap">
+      <svg width="190" height="112" viewBox="0 0 190 112" style="overflow:visible">
+        <path d="M15 95 A80 80 0 0 1 175 95" fill="none" stroke="#1a1f2e" stroke-width="13" stroke-linecap="round"/>
+        <path id="gaugeArc" d="M15 95 A80 80 0 0 1 175 95" fill="none" stroke="#5a6275" stroke-width="13" stroke-linecap="round"
+          stroke-dasharray="251.3" stroke-dashoffset="251.3" style="transition:stroke-dashoffset .8s cubic-bezier(.4,0,.2,1),stroke .4s"/>
+        <text id="gaugeNum" x="95" y="82" text-anchor="middle" font-family="Space Mono,monospace" font-size="26" font-weight="700" fill="#dde1eb">—</text>
+        <text x="95" y="100" text-anchor="middle" font-family="DM Sans,sans-serif" font-size="10" fill="#5a6275">Exhaustion /100</text>
+        <text x="19" y="112" text-anchor="middle" font-family="Space Mono,monospace" font-size="8" fill="#5a6275">SELL</text>
+        <text x="171" y="112" text-anchor="middle" font-family="Space Mono,monospace" font-size="8" fill="#5a6275">BUY</text>
+      </svg>
+      <div class="gauge-lbl" id="gaugeStatus">—</div>
+    </div>
+  </div>
+
+  <div class="ic">
+    <div class="sec">Signal Checklist <span style="color:var(--mt)" id="sigCount">(0/10)</span></div>
+    <div class="chk-list">
+      <div class="chk-row"><div class="chk-dot off" id="s1d"></div><div class="chk-name">RSI ≤ oversold threshold</div><div class="chk-val" id="s1v">—</div></div>
+      <div class="chk-row"><div class="chk-dot off" id="s2d"></div><div class="chk-name">Stoch RSI &lt; 20 (double oversold)</div><div class="chk-val" id="s2v">—</div></div>
+      <div class="chk-row"><div class="chk-dot off" id="s3d"></div><div class="chk-name">Volume declining on down moves</div><div class="chk-val" id="s3v">—</div></div>
+      <div class="chk-row"><div class="chk-dot off" id="s4d"></div><div class="chk-name">Sell pressure ratio falling</div><div class="chk-val" id="s4v">—</div></div>
+      <div class="chk-row"><div class="chk-dot off" id="s5d"></div><div class="chk-name">Price drop ≥ ATH threshold</div><div class="chk-val" id="s5v">—</div></div>
+      <div class="chk-row"><div class="chk-dot off" id="s6d"></div><div class="chk-name">MACD histogram divergence</div><div class="chk-val" id="s6v">—</div></div>
+      <div class="chk-row"><div class="chk-dot off" id="s7d"></div><div class="chk-name">OBV rising (accumulation)</div><div class="chk-val" id="s7v">—</div></div>
+      <div class="chk-row"><div class="chk-dot off" id="s8d"></div><div class="chk-name">Lower-wick rejection candles</div><div class="chk-val" id="s8v">—</div></div>
+      <div class="chk-row"><div class="chk-dot off" id="s9d"></div><div class="chk-name">VWAP extreme negative deviation</div><div class="chk-val" id="s9v">—</div></div>
+      <div class="chk-row"><div class="chk-dot off" id="s10d"></div><div class="chk-name">24h buy txns &gt; sell txns</div><div class="chk-val" id="s10v">—</div></div>
+    </div>
+  </div>
+
+  <div class="ic">
+    <div class="sec">Order Flow (24h)</div>
+    <div class="ob-track"><div class="ob-b" id="obBuy" style="width:50%">—%</div><div class="ob-s" id="obSell" style="width:50%">—%</div></div>
+    <div style="font-size:11px;color:var(--mt);margin-bottom:12px" id="obStatus">Awaiting data</div>
+    <div class="sec" style="margin-top:10px">Volume Profile</div>
+    <div class="vp-bars" id="volProfile"></div>
+  </div>
+</div>
+
+<!-- Scenario recognition -->
+<div class="scen-panel">
+  <div class="sec" style="margin-bottom:0">Scenario Recognition — 14 Patterns Scored Against Live Data</div>
+  <div class="scen-grid" id="scenGrid"></div>
+</div>
+
+<!-- Alerts + Settings -->
+<div class="two-col">
+  <div class="cc">
+    <div class="sec">Alert Log</div>
+    <div class="al-scroll" id="alertLog"></div>
+  </div>
+  <div class="cc">
+    <div class="sec">Detection Thresholds</div>
+    <div class="thresh-grid">
+      <div class="tr-row"><div class="tr-lbl">RSI oversold <span id="rsiTV">25</span></div><input type="range" min="10" max="40" value="25" id="rsiT" oninput="el('rsiTV').textContent=this.value"></div>
+      <div class="tr-row"><div class="tr-lbl">ATH drop % <span id="dropTV">60</span>%</div><input type="range" min="30" max="95" value="60" id="dropT" oninput="el('dropTV').textContent=this.value"></div>
+      <div class="tr-row"><div class="tr-lbl">Min signals <span id="minSigV">5</span></div><input type="range" min="2" max="10" value="5" id="minSigT" oninput="el('minSigV').textContent=this.value"></div>
+      <div class="tr-row"><div class="tr-lbl">VWAP dev % <span id="vwapTV">30</span>%</div><input type="range" min="10" max="70" value="30" id="vwapT" oninput="el('vwapTV').textContent=this.value"></div>
+      <div class="tr-row"><div class="tr-lbl">Stoch thresh <span id="stochTV">20</span></div><input type="range" min="5" max="35" value="20" id="stochT" oninput="el('stochTV').textContent=this.value"></div>
+      <div class="tr-row"><div class="tr-lbl">OBV rise bars <span id="obvTV">3</span></div><input type="range" min="1" max="8" value="3" id="obvT" oninput="el('obvTV').textContent=this.value"></div>
+    </div>
+  </div>
+</div>
+
+<div class="data-credit">
+  <strong style="color:var(--mt)">bottomradar.io</strong> · Live data: <a href="https://dexscreener.com" target="_blank">DexScreener</a> · <a href="https://geckoterminal.com" target="_blank">GeckoTerminal</a> · For informational purposes only. Not financial advice. · <a href="https://bottomradar.io" target="_blank">bottomradar.io</a>
+</div>
+
+</div><!-- /mainContent -->
+</div><!-- /main -->
+
+<script>
+// ── CONSTANTS ─────────────────────────────────────────────────────────────
+// ── API ROUTING ───────────────────────────────────────────────────────────
+// On bottomradar.io, Cloudflare Worker proxies GeckoTerminal (fixes CORS).
+// Locally falls back to direct URL — may hit CORS in plain browser.
+const IS_DEPLOYED = window.location.hostname === 'bottomradar.io' ||
+                    window.location.hostname.endsWith('.bottomradar.io') ||
+                    window.location.hostname.endsWith('.pages.dev');
+const DEXS_BASE = 'https://api.dexscreener.com';
+const GT_BASE   = IS_DEPLOYED
+  ? '/gt'                                  // Cloudflare Worker route on same domain
+  : 'https://api.geckoterminal.com/api/v2'; // direct (local dev)
+const GT_HDR    = IS_DEPLOYED ? {} : {'Accept':'application/json;version=20230302'};
+
+// ── SCENARIO DEFINITIONS ─────────────────────────────────────────────────
+const SCEN=[
+  {id:0, name:'V-Reversal',         desc:'Sharp drop → immediate spike recovery',               bottom:true,  risk:'high'},
+  {id:1, name:'Accumulation Base',  desc:'Extended sideways after dump, growing buy walls',     bottom:true,  risk:'low'},
+  {id:2, name:'Washout Wick',       desc:'Spike below range, close back inside (pin bar)',      bottom:true,  risk:'medium'},
+  {id:3, name:'Dead Cat Bounce',    desc:'Fake recovery before continuation dump',              bottom:false, risk:'danger'},
+  {id:4, name:'Slow Bleed',         desc:'Gradual grind down, no relief bounces',               bottom:false, risk:'danger'},
+  {id:5, name:'Capitulation Dump',  desc:'High-vol crash, sellers exhausting rapidly',          bottom:true,  risk:'high'},
+  {id:6, name:'Staircase Down',     desc:'Step-wise lower highs + lower lows with pauses',      bottom:false, risk:'danger'},
+  {id:7, name:'Liquidity Grab',     desc:'Brief dip below support to clear stops → reversal',   bottom:true,  risk:'medium'},
+  {id:8, name:'Double Bottom',      desc:'Two equal lows; volume divergence on second test',    bottom:true,  risk:'low'},
+  {id:9, name:'Bear Flag Break',    desc:'Consolidation then continuation break lower',         bottom:false, risk:'danger'},
+  {id:10,name:'High-TF Accum.',     desc:'6h/12h flat base; no new lows; quiet accumulation',  bottom:true,  risk:'low'},
+  {id:11,name:'Post-Rug Stabilize', desc:'After major dump, wallets stop exiting',             bottom:true,  risk:'medium'},
+  {id:12,name:'Wyckoff Spring',     desc:'Spring below support, snaps back aggressively',       bottom:true,  risk:'medium'},
+  {id:13,name:'Trend Exhaustion',   desc:'Lower price lows but RSI making higher lows (div)',   bottom:true,  risk:'medium'},
+];
+
+// ── TF -> GeckoTerminal resolution mapping ────────────────────────────────
+const TF_GT = {
+  '1m': {res:'minute',agg:1,   limit:100, label:'Last 100 min'},
+  '5m': {res:'minute',agg:5,   limit:100, label:'Last ~8h'},
+  '15m':{res:'minute',agg:15,  limit:96,  label:'Last 24h'},
+  '1h': {res:'hour',  agg:1,   limit:72,  label:'Last 3 days'},
+  '6h': {res:'hour',  agg:6,   limit:60,  label:'Last 15 days'},
+  '12h':{res:'hour',  agg:12,  limit:60,  label:'Last 30 days'},
+};
+
+// ── STATE ─────────────────────────────────────────────────────────────────
+let G = {
+  mainChart:null, spiChart:null, view:'price',
+  data:null,
+  pairInfo:null,      // DexScreener pair data
+  isLive:false,
+  autoRefreshTimer:null,
+  searchTimer:null,
+};
+
+const el = id => document.getElementById(id);
+
+// ── UTILS ─────────────────────────────────────────────────────────────────
+function fp(n){
+  if(n===undefined||n===null||isNaN(n))return'—';
+  if(n<0.0000001)return n.toExponential(3);
+  if(n<0.00001)return n.toFixed(10);
+  if(n<0.001)return n.toFixed(8);
+  if(n<1)return n.toFixed(6);
+  if(n<1000)return n.toFixed(4);
+  return n.toLocaleString(undefined,{maximumFractionDigits:2});
+}
+function fmtUSD(n){
+  if(!n)return'—';
+  if(n>=1e9)return'$'+(n/1e9).toFixed(2)+'B';
+  if(n>=1e6)return'$'+(n/1e6).toFixed(2)+'M';
+  if(n>=1e3)return'$'+(n/1e3).toFixed(1)+'K';
+  return'$'+n.toFixed(2);
+}
+function now(){return new Date().toLocaleTimeString();}
+function showErr(msg){const b=el('errBanner');b.textContent=msg;b.style.display='block';setTimeout(()=>b.style.display='none',8000);}
+function loading(show,msg='Loading...'){const o=el('loadingOverlay');o.classList.toggle('show',show);if(msg)el('loadingMsg').textContent=msg;}
+function sm(id,v,c){const e=el(id);e.textContent=v;if(c)e.style.color=c;}
+
+// ── SEARCH ────────────────────────────────────────────────────────────────
+let searchDebounce = null;
+function onSearchInput(val){
+  clearTimeout(searchDebounce);
+  if(!val||val.length<2){el('searchResults').style.display='none';return;}
+  searchDebounce = setTimeout(()=>doSearch(val), 380);
+}
+
+async function doSearch(q){
+  try{
+    const res = await fetch(`${DEXS_BASE}/latest/dex/search?q=${encodeURIComponent(q)}`);
+    const data = await res.json();
+    const pairs = (data.pairs||[]).slice(0,8);
+    renderSearchResults(pairs);
+  }catch(e){
+    el('searchResults').style.display='none';
+  }
+}
+
+function renderSearchResults(pairs){
+  const box = el('searchResults');
+  if(!pairs.length){box.style.display='none';return;}
+  box.innerHTML='';
+  pairs.forEach(p=>{
+    const item = document.createElement('div');
+    item.className='sr-item';
+    const pct = parseFloat(p.priceChange?.h24||0);
+    const pctCol = pct>=0?'var(--ac)':'var(--dg)';
+    const imgSrc = p.info?.imageUrl||p.baseToken?.logoURI||'';
+    item.innerHTML=`
+      ${imgSrc?`<img class="sr-icon" src="${imgSrc}" onerror="this.style.display='none'" />`:`<div class="sr-icon-ph">${(p.baseToken?.symbol||'?')[0]}</div>`}
+      <div class="sr-info">
+        <div class="sr-name">${p.baseToken?.symbol||'?'} / ${p.quoteToken?.symbol||'?'} <span style="font-size:9px;color:var(--mt);font-family:var(--mono)">${p.chainId||''}</span></div>
+        <div class="sr-meta">${p.dexId||''} · Liq: ${fmtUSD(parseFloat(p.liquidity?.usd||0))} · Vol: ${fmtUSD(parseFloat(p.volume?.h24||0))}</div>
+      </div>
+      <div style="text-align:right">
+        <div class="sr-price">$${fp(parseFloat(p.priceUsd||0))}</div>
+        <div class="sr-change" style="color:${pctCol}">${pct>=0?'+':''}${pct.toFixed(2)}%</div>
+      </div>
+    `;
+    item.onclick = ()=>selectPair(p);
+    box.appendChild(item);
+  });
+  box.style.display='block';
+}
+
+function onSearchKey(e){
+  if(e.key==='Enter'){
+    el('searchResults').style.display='none';
+    analyzeToken();
+  }
+  if(e.key==='Escape') el('searchResults').style.display='none';
+}
+
+document.addEventListener('click', e=>{
+  if(!el('tokenInput').contains(e.target)&&!el('searchResults').contains(e.target))
+    el('searchResults').style.display='none';
+});
+
+// ── SELECT PAIR ───────────────────────────────────────────────────────────
+function selectPair(pairData){
+  G.pairInfo = pairData;
+  el('tokenInput').value = `${pairData.baseToken?.symbol||'?'} / ${pairData.quoteToken?.symbol||'?'}`;
+  el('searchResults').style.display='none';
+  // Auto-analyze immediately
+  runLiveAnalysis(pairData);
+}
+
+// ── MAIN ANALYZE ─────────────────────────────────────────────────────────
+async function analyzeToken(){
+  const q = el('tokenInput').value.trim();
+  if(!q){showErr('Enter a token name or address to analyze.');return;}
+  loading(true,'Searching DexScreener...');
+  try{
+    // Search DexScreener
+    const res = await fetch(`${DEXS_BASE}/latest/dex/search?q=${encodeURIComponent(q)}`);
+    const data = await res.json();
+    const pairs = data.pairs||[];
+    if(!pairs.length){loading(false);showErr('No pairs found. Try a different name or paste a contract address.');return;}
+    // Pick highest liquidity pair
+    const best = pairs.sort((a,b)=>parseFloat(b.liquidity?.usd||0)-parseFloat(a.liquidity?.usd||0))[0];
+    G.pairInfo = best;
+    await runLiveAnalysis(best);
+  }catch(e){
+    loading(false);
+    showErr('Search failed: '+e.message+'. Falling back to demo mode.');
+    loadDemo();
+  }
+}
+
+// ── LIVE ANALYSIS PIPELINE ────────────────────────────────────────────────
+async function runLiveAnalysis(pair){
+  loading(true,'Fetching OHLCV from GeckoTerminal...');
+  try{
+    const tf = el('tfSelect').value;
+    const cfg = TF_GT[tf]||TF_GT['5m'];
+    const network = gtNetwork(pair.chainId);
+    const poolAddr = pair.pairAddress;
+
+    // Fetch OHLCV from GeckoTerminal
+    const ohlcvUrl = `${GT_BASE}/networks/${network}/pools/${poolAddr}/ohlcv/${cfg.res}?aggregate=${cfg.agg}&limit=${cfg.limit}&currency=usd&token=base`;
+    const ohlcvRes = await fetch(ohlcvUrl, {headers:GT_HDR});
+    if(!ohlcvRes.ok) throw new Error(`GeckoTerminal ${ohlcvRes.status}`);
+    const ohlcvJson = await ohlcvRes.json();
+    const rawBars = ohlcvJson?.data?.attributes?.ohlcv_list||[];
+    if(rawBars.length<10) throw new Error('Insufficient candle data');
+
+    // Convert: [timestamp, open, high, low, close, volume]
+    const candles = rawBars.map(b=>({
+      ts: b[0]*1000,
+      open: parseFloat(b[1]),
+      high: parseFloat(b[2]),
+      low:  parseFloat(b[3]),
+      close:parseFloat(b[4]),
+      volume:parseFloat(b[5]),
+      // Estimate sell% from price direction (GeckoTerminal doesn't give buy/sell split directly)
+      sellPct: b[4]<b[1] ? 55+Math.random()*25 : 30+Math.random()*25,
+    }));
+
+    // Enrich sell% using DexScreener txn data if available
+    const buys  = parseFloat(pair.txns?.h24?.buys||0);
+    const sells = parseFloat(pair.txns?.h24?.sells||0);
+    const totalTxns = buys+sells;
+    const sellPctReal = totalTxns>0 ? (sells/totalTxns)*100 : 50;
+    // Apply real buy/sell ratio to the most recent candles
+    candles.slice(-10).forEach(c=>{ c.sellPct = sellPctReal*0.7 + (Math.random()*20-10); });
+
+    buildAndRender(candles, pair, tf, cfg, sellPctReal, true);
+    loading(false);
+
+  }catch(ohlcvErr){
+    // GeckoTerminal might block CORS in some environments — fall back gracefully
+    loading(true,'Using DexScreener price data...');
+    try{
+      await runDexScreenerFallback(pair);
+    }catch(e2){
+      loading(false);
+      showErr('Live data unavailable (CORS). Running demo with real pair metadata.');
+      runDemoWithMeta(pair);
+    }
+  }
+}
+
+// ── DEXSCREENER-ONLY FALLBACK ─────────────────────────────────────────────
+// Build synthetic candles from price change data + current price
+async function runDexScreenerFallback(pair){
+  const price = parseFloat(pair.priceUsd||0);
+  const p5m  = parseFloat(pair.priceChange?.m5||0)/100;
+  const p1h  = parseFloat(pair.priceChange?.h1||0)/100;
+  const p6h  = parseFloat(pair.priceChange?.h6||0)/100;
+  const p24h = parseFloat(pair.priceChange?.h24||0)/100;
+  const vol24h = parseFloat(pair.volume?.h24||0);
+  const buys  = parseFloat(pair.txns?.h24?.buys||0);
+  const sells = parseFloat(pair.txns?.h24?.sells||0);
+  const totalTxns = buys+sells;
+  const sellPctReal = totalTxns>0?(sells/totalTxns)*100:50;
+
+  // Reconstruct approximate price path from % changes
+  const tf = el('tfSelect').value;
+  const n = TF_GT[tf]?.limit||80;
+  const candles = buildSyntheticCandles(price, p5m, p1h, p6h, p24h, vol24h, sellPctReal, n, tf);
+
+  buildAndRender(candles, pair, tf, TF_GT[tf]||TF_GT['5m'], sellPctReal, false);
+  loading(false);
+}
+
+function buildSyntheticCandles(currentPrice, p5m, p1h, p6h, p24h, vol24h, sellPct, n, tf){
+  // Reconstruct a plausible price path that ends at currentPrice
+  // and is consistent with the known % changes
+  const candles=[];
+  // Work backwards: price at n candles ago
+  const totalChange = tf==='5m'?p1h:tf==='15m'?p6h:tf==='1h'?p24h:tf==='6h'?p24h*1.5:p24h*2;
+  let startPrice = currentPrice/(1+totalChange);
+  let price = startPrice;
+  const avgVol = vol24h/(n*0.6||1);
+
+  for(let i=0;i<n;i++){
+    const t=i/n;
+    // Blend towards current price
+    const target = startPrice + (currentPrice-startPrice)*t;
+    const noise = (Math.random()-0.5)*0.04;
+    price = target*(1+noise);
+    const open=i>0?candles[i-1].close:price*(1+(Math.random()-0.5)*0.01);
+    const close=price;
+    const sp=Math.abs(close-open);
+    const h=Math.max(open,close)+sp*.5*Math.random()+price*.003;
+    const l=Math.min(open,close)-sp*.5*Math.random()-price*.003;
+    const vol=avgVol*(0.5+Math.random()*1.5);
+    const spct=sellPct*0.6+(Math.random()-0.5)*20+(close<open?10:-5);
+    candles.push({open,high:h,low:l,close,volume:vol,sellPct:Math.min(Math.max(spct,5),95),ts:Date.now()-(n-1-i)*60000*(TF_GT[tf]?.agg||5)});
+  }
+  return candles;
+}
+
+function runDemoWithMeta(pair){
+  const tf = el('tfSelect').value;
+  const n = TF_GT[tf]?.limit||80;
+  const price = parseFloat(pair.priceUsd||0.0001);
+  const p24h = parseFloat(pair.priceChange?.h24||0)/100;
+  const vol24h = parseFloat(pair.volume?.h24||1000000);
+  const buys = parseFloat(pair.txns?.h24?.buys||0);
+  const sells = parseFloat(pair.txns?.h24?.sells||0);
+  const tt=buys+sells;
+  const sellPct = tt>0?(sells/tt)*100:55;
+  const candles = buildSyntheticCandles(price, p24h*0.2, p24h*0.5, p24h*0.8, p24h, vol24h, sellPct, n, tf);
+  buildAndRender(candles, pair, tf, TF_GT[tf]||TF_GT['5m'], sellPct, false);
+}
+
+// ── BUILD + RENDER ALL ────────────────────────────────────────────────────
+function buildAndRender(candles, pair, tf, cfg, sellPctLive, isLive){
+  G.isLive = isLive;
+
+  // Compute indicators
+  const rsi   = calcRSI(candles);
+  const stoch = calcStochRSI(rsi);
+  const macd  = calcMACD(candles);
+  const obv   = calcOBV(candles);
+  const vwap  = calcVWAP(candles);
+  const spi   = calcSPI(candles);
+
+  // Labels
+  const labels = candles.map(c=>{
+    const t=new Date(c.ts||0);
+    return cfg.agg>=360?(t.getMonth()+1)+'/'+t.getDate():t.getHours().toString().padStart(2,'0')+':'+t.getMinutes().toString().padStart(2,'0');
+  });
+
+  // Scenario scoring
+  const scenScores = scoreScenarios({cs:candles,rsi,macd,obv,stoch,spi});
+  const mtf = calcMTFFromCandles(candles, scenScores[0].id, tf);
+
+  // ATH from candle range
+  const ath = Math.max(...candles.map(c=>c.high));
+
+  G.data = {candles, ath, rsi, stoch, macd, obv, vwap, spi, labels, scenScores, mtf, tf, pair, sellPctLive, isLive};
+
+  // Show panels
+  el('placeholder').style.display='none';
+  el('mainContent').style.display='block';
+
+  // Token strip
+  renderTokenStrip(pair, isLive);
+
+  // Live badge
+  el('liveTag').style.display = isLive?'flex':'none';
+  el('simTag').style.display  = isLive?'none':'flex';
+
+  renderCharts();
+  updateAll();
+
+  // Auto-refresh every 30s for live
+  if(G.autoRefreshTimer) clearInterval(G.autoRefreshTimer);
+  if(isLive && pair) G.autoRefreshTimer = setInterval(()=>refreshLive(),30000);
+
+  el('refreshBtn').style.display='inline-block';
+}
+
+function renderTokenStrip(pair, isLive){
+  const strip=el('tokenStrip');strip.style.display='flex';
+  const sym=pair.baseToken?.symbol||'?';
+  const imgSrc=pair.info?.imageUrl||pair.baseToken?.logoURI||'';
+  const wrap=el('tokIconWrap');
+  if(imgSrc){
+    wrap.outerHTML=`<img class="tok-icon" id="tokIconWrap" src="${imgSrc}" onerror="this.outerHTML='<div class=tok-icon-ph id=tokIconWrap>${sym[0]}</div>'" />`;
+  } else {
+    el('tokIconWrap').textContent=sym[0];
+  }
+  el('tokName').textContent=`${sym} / ${pair.quoteToken?.symbol||'?'}`;
+  el('tokAddr').textContent=`${pair.chainId||''} · ${pair.dexId||''} · ${pair.pairAddress?.slice(0,16)||''}...`;
+  const badges=el('tokBadges');
+  const pct24=parseFloat(pair.priceChange?.h24||0);
+  const liqUSD=parseFloat(pair.liquidity?.usd||0);
+  badges.innerHTML=`
+    <span class="tok-badge ${pct24>=0?'b-g':'b-r'}">${pct24>=0?'+':''}${pct24.toFixed(1)}% 24h</span>
+    <span class="tok-badge b-gr">Liq: ${fmtUSD(liqUSD)}</span>
+    <span class="tok-badge ${isLive?'b-g':'b-gr'}">${isLive?'Live OHLCV':'Reconstructed'}</span>
+  `;
+}
+
+// ── REFRESH ───────────────────────────────────────────────────────────────
+async function refreshLive(){
+  if(!G.pairInfo)return;
+  // Re-fetch fresh DexScreener pair data
+  try{
+    const res = await fetch(`${DEXS_BASE}/latest/dex/pairs/${G.pairInfo.chainId}/${G.pairInfo.pairAddress}`);
+    const d = await res.json();
+    const freshPair = (d.pairs||[])[0]||G.pairInfo;
+    G.pairInfo = freshPair;
+    await runLiveAnalysis(freshPair);
+  }catch(e){
+    if(G.data) updateAll(); // just re-run indicators on existing data
+  }
+}
+
+// ── DEMO MODE ─────────────────────────────────────────────────────────────
+function loadDemo(){
+  const demoPair={
+    baseToken:{symbol:'PEPE2'},quoteToken:{symbol:'USDT'},
+    chainId:'ethereum',dexId:'uniswap',pairAddress:'0xdemo1234abcd',
+    priceUsd:'0.00000142',
+    priceChange:{m5:'-1.2',h1:'-8.4',h6:'-23.1',h24:'-61.4'},
+    volume:{h24:'4820000'},liquidity:{usd:'890000'},
+    txns:{h24:{buys:1420,sells:2180}},
+    info:{imageUrl:''}
+  };
+  el('tokenInput').value='PEPE2 / USDT (Demo)';
+  const candles = buildSyntheticCandles(0.00000142,-0.012,-0.084,-0.231,-0.614,4820000,61,80,'5m');
+  buildAndRender(candles,demoPair,'5m',TF_GT['5m'],61,false);
+}
+
+// ── GT NETWORK MAP ────────────────────────────────────────────────────────
+function gtNetwork(chainId){
+  const m={
+    'ethereum':'eth','solana':'solana','bsc':'bsc',
+    'polygon':'polygon_pos','arbitrum':'arbitrum','base':'base',
+    'avalanche':'avax','optimism':'optimism_legacy_ovm',
+    'fantom':'ftm','blast':'blast',
+  };
+  return m[chainId]||chainId||'eth';
+}
+
+// ── INDICATORS ────────────────────────────────────────────────────────────
+function calcRSI(cs,p=14){
+  const cl=cs.map(c=>c.close);
+  let g=0,l=0;
+  for(let i=1;i<=p;i++){const d=cl[i]-cl[i-1];if(d>0)g+=d;else l-=d;}
+  let ag=g/p,al=l/p;
+  const out=new Array(p).fill(null);
+  for(let i=p;i<cl.length;i++){
+    const d=cl[i]-cl[i-1];
+    ag=(ag*(p-1)+Math.max(d,0))/p;
+    al=(al*(p-1)+Math.max(-d,0))/p;
+    out.push(al===0?100:100-100/(1+ag/al));
+  }
+  return out;
+}
+function calcStochRSI(rsi,p=14,sk=3){
+  const stoch=rsi.map((v,i)=>{
+    if(v===null||i<p-1)return null;
+    const sl=rsi.slice(i-p+1,i+1).filter(x=>x!==null);
+    const lo=Math.min(...sl),hi=Math.max(...sl);
+    return hi===lo?50:(v-lo)/(hi-lo)*100;
+  });
+  function smth(arr,n){const out=[];let s=0,c=0;for(let i=0;i<arr.length;i++){if(arr[i]===null){out.push(null);continue;}s+=arr[i];c++;if(c<n)out.push(null);else if(c===n)out.push(s/n);else out.push(out[out.length-1]*(1-2/(n+1))+arr[i]*2/(n+1));}return out;}
+  return{K:smth(stoch,sk),D:smth(smth(stoch,sk),3)};
+}
+function calcMACD(cs){
+  const cl=cs.map(c=>c.close);
+  const ema=(arr,p)=>{const k=2/(p+1);let e=arr[0];return arr.map((v,i)=>i===0?e:(e=v*k+e*(1-k)));};
+  const line=ema(cl,12).map((v,i)=>v-ema(cl,26)[i]);
+  const sig=ema(line,9);
+  return{line,sig,hist:line.map((v,i)=>v-sig[i])};
+}
+function calcOBV(cs){let o=0;return cs.map((c,i)=>{if(!i)return 0;if(c.close>cs[i-1].close)o+=c.volume;else if(c.close<cs[i-1].close)o-=c.volume;return o;});}
+function calcVWAP(cs){let pv=0,v=0;return cs.map(c=>{const tp=(c.high+c.low+c.close)/3;pv+=tp*c.volume;v+=c.volume;return pv/v;});}
+function calcSPI(cs){return cs.map((c,i)=>{const vw=c.sellPct/100;const vel=i>0?(c.close-cs[i-1].close)/cs[i-1].close:0;const range=c.high-c.low||1e-12;const body=Math.abs(c.close-c.open)/range;const bear=c.close<c.open?1:0;return Math.min(Math.max((vw*.35+Math.max(-vel*15,0)*.35+body*bear*.3)*100,0),100);});}
+
+// ── SHARED INDICATOR SNAPSHOT ─────────────────────────────────────────────
+// Returns a single object with every derived indicator used by both
+// scoreScenarios and updateChecklist so they always agree.
+function buildIndicators(cs, rsi, macd, obv, stoch, spi){
+  const n=cs.length;
+  const last=cs[n-1], mid=cs[Math.floor(n/2)];
+  const closes=cs.map(c=>c.close), vols=cs.map(c=>c.volume);
+  const ath=Math.max(...cs.map(c=>c.high));
+  const drop=((ath-last.close)/ath)*100;
+
+  const rsiC=rsi.filter(v=>v!==null);
+  const rsiL=rsiC[rsiC.length-1]||50;
+  const rsiM=rsiC[Math.floor(rsiC.length/2)]||50;
+  const stochK=stoch.K.filter(v=>v!==null);
+  const stochL=stochK[stochK.length-1]||50;
+
+  const rSell=cs.slice(-5).reduce((a,c)=>a+c.sellPct,0)/5;
+  const eSell=cs.slice(-15,-5).reduce((a,c)=>a+c.sellPct,0)/10;
+  const pSell=Math.max(...cs.map(c=>c.sellPct));
+  const sellFalling=rSell<eSell-5;
+
+  const vols5=vols.slice(-5).reduce((a,b)=>a+b)/5;
+  const vols15=vols.slice(-15,-5).reduce((a,b)=>a+b)/10;
+  const volDecline=vols5<vols15;
+
+  const obvRecent=obv.slice(-5).reduce((a,b)=>a+b)/5;
+  const obvOlder=obv.slice(-15,-5).reduce((a,b)=>a+b)/10;
+  const obvRising=obvRecent>obvOlder;
+
+  // MACD histogram: last 3 bars each higher than prior (momentum turning)
+  const macdDiv=macd.hist.slice(-3).every((v,i,a)=>i===0||v>a[i-1]);
+  // Bullish MACD divergence: price making lower lows but histogram making higher lows
+  const priceLower=closes.at(-1)<Math.min(...closes.slice(-6,-1));
+  const histHigherLow=macd.hist.slice(-1)[0]>Math.min(...macd.hist.slice(-6,-1));
+  const macdBullDiv=priceLower&&histHigherLow;
+
+  const bigDump=Math.max(...spi.slice(-20))>75;
+
+  // Double bottom: two lows within 6% of each other
+  const pMin1=Math.min(...closes.slice(-20));
+  const pMin2=Math.min(...closes.slice(-40,-20));
+  const doubleBottom=pMin2>0&&Math.abs(pMin1-pMin2)/Math.max(pMin1,pMin2)<0.06;
+  // Second bottom should have lower volume — confirmation
+  const vol1=vols.slice(-20).reduce((a,b)=>a+b)/20;
+  const vol2=vols.slice(-40,-20).reduce((a,b)=>a+b)/20;
+  const dblBotVolDiv=vol1<vol2*0.9; // second test on lower volume
+
+  // Lower-wick rejection: wick below body > 1.2x body size
+  const loWickCandles=cs.slice(-8).filter(c=>{
+    const body=Math.abs(c.close-c.open);
+    return(Math.min(c.open,c.close)-c.low)>body*1.2;
+  }).length;
+  const loWick=loWickCandles>=2;
+
+  // Wyckoff spring: a wick piercing a prior low then strong close above
+  const recentLow=Math.min(...closes.slice(-20,-5));
+  const springWick=cs.slice(-5).some(c=>c.low<recentLow*0.98&&c.close>recentLow);
+  // Spring snap-back: close recovered above spring low, OBV rising
+  const springConfirmed=springWick&&obvRising;
+
+  // High-TF stable: late volume < 50% of early volume (accumulation quiet zone)
+  const hiTFStable=vols.slice(-10).reduce((a,b)=>a+b)/10 < vols.slice(0,10).reduce((a,b)=>a+b)/10*0.5;
+
+  // Dead cat: price bounced but still below 15th percentile high
+  const earlyHigh=cs[Math.floor(n*0.15)]?.close||last.close;
+  const deadCatBounce=last.close>mid.close&&last.close<earlyHigh;
+
+  // Capitulation: peak SPI > 75 AND sell% now falling
+  const capDump=bigDump&&sellFalling;
+
+  // Bear flag: narrow range consolidation after drop, then break lower
+  const recentRange=Math.max(...closes.slice(-10))-Math.min(...closes.slice(-10));
+  const priorRange=Math.max(...closes.slice(-30,-10))-Math.min(...closes.slice(-30,-10));
+  const tightConsolidation=priorRange>0&&recentRange/priorRange<0.35;
+  const breakingLower=last.close<Math.min(...closes.slice(-10,-1));
+
+  // Staircase: consistent lower highs in 3 segments
+  const seg=Math.floor(n/3);
+  const h1=Math.max(...closes.slice(0,seg));
+  const h2=Math.max(...closes.slice(seg,seg*2));
+  const h3=Math.max(...closes.slice(seg*2));
+  const staircaseDown=h1>h2&&h2>h3;
+
+  // RSI bullish divergence: price lower low but RSI higher low
+  const rsiBullDiv=rsiL>(rsiC[Math.max(rsiC.length-10,0)]||rsiL)&&priceLower;
+
+  // Post-rug: massive early dump (>80% drop from ath) with late stabilization
+  const postRug=drop>80&&hiTFStable;
+
+  // Slow bleed: consistent small negative candles, no bounce
+  const downCandles=cs.slice(-10).filter(c=>c.close<c.open).length;
+  const slowBleed=downCandles>=7&&!loWick&&!sellFalling;
+
+  // Liquidity grab: wick below support, price snapped back above
+  const support=Math.min(...closes.slice(-20,-5));
+  const liqGrab=cs.slice(-5).some(c=>c.low<support*0.97)&&last.close>support;
+
+  // Price recovering above midpoint (bullish structure)
+  const priceRecovering=last.close>mid.close;
+  // Price still falling (bearish structure)
+  const priceFalling=last.close<mid.close;
+
+  return{
+    n,last,mid,closes,vols,ath,drop,
+    rsiL,rsiM,stochL,
+    rSell,eSell,pSell,sellFalling,
+    volDecline,obvRising,
+    macdDiv,macdBullDiv,rsiBullDiv,
+    bigDump,capDump,
+    doubleBottom,dblBotVolDiv,
+    loWick,loWickCandles,
+    springWick,springConfirmed,
+    hiTFStable,
+    deadCatBounce,tightConsolidation,breakingLower,
+    staircaseDown,postRug,slowBleed,liqGrab,
+    priceRecovering,priceFalling,
+  };
+}
+
+// ── SCENARIO SCORING ──────────────────────────────────────────────────────
+// Each scenario scores 0-100 based on how well the live data matches it.
+// Required checks (must ALL pass for scenario to be "confirmed") are also returned.
+function scoreScenarios(d){
+  const I=buildIndicators(d.cs,d.rsi,d.macd,d.obv,d.stoch,d.spi);
+
+  return SCEN.map(s=>{
+    let sc=0;
+    // checks: array of {label, pass} — ALL must pass for scenario confirmed
+    let checks=[];
+    switch(s.id){
+      case 0: // V-Reversal
+        checks=[
+          {label:'Sell pressure falling',      pass:I.sellFalling},
+          {label:'Sell% < 45% (recent)',        pass:I.rSell<45},
+          {label:'Price recovering above mid',  pass:I.priceRecovering},
+          {label:'OBV rising',                  pass:I.obvRising},
+          {label:'RSI not re-entering oversold',pass:I.rsiL>30},
+        ];
+        sc=(I.rsiL>35?25:0)+(I.sellFalling?25:0)+(I.rSell<45?20:0)+(I.priceRecovering?15:0)+(I.obvRising?15:0);
+        break;
+      case 1: // Accumulation Base
+        checks=[
+          {label:'Volume declining (quiet)',    pass:I.volDecline},
+          {label:'High-TF volume stable',       pass:I.hiTFStable},
+          {label:'Sell% < 50%',                 pass:I.rSell<50},
+          {label:'Drop from ATH > 50%',         pass:I.drop>50},
+          {label:'OBV rising (accumulation)',   pass:I.obvRising},
+        ];
+        sc=(I.volDecline?25:0)+(I.hiTFStable?20:0)+(I.rSell<50?20:0)+(I.drop>50?15:0)+(I.obvRising?20:0);
+        break;
+      case 2: // Washout Wick
+        checks=[
+          {label:'Lower-wick rejection (≥2)',   pass:I.loWick},
+          {label:'Sell pressure falling',       pass:I.sellFalling},
+          {label:'Stoch RSI < 25',              pass:I.stochL<25},
+          {label:'OBV rising post-wick',        pass:I.obvRising},
+        ];
+        sc=(I.loWick?35:0)+(I.sellFalling?25:0)+(I.stochL<25?20:0)+(I.obvRising?20:0);
+        break;
+      case 3: // Dead Cat Bounce — BEARISH, all checks are danger confirmations
+        checks=[
+          {label:'Sell pressure NOT falling',   pass:!I.sellFalling},
+          {label:'OBV NOT rising',              pass:!I.obvRising},
+          {label:'Bounce below prior high',     pass:I.deadCatBounce},
+          {label:'Sell% still elevated > 55%',  pass:I.rSell>55},
+        ];
+        sc=(!I.sellFalling?25:0)+(!I.obvRising?20:0)+(I.deadCatBounce?30:0)+(I.rSell>55?25:0);
+        break;
+      case 4: // Slow Bleed — BEARISH
+        checks=[
+          {label:'Slow bleed pattern (7/10 down)',pass:I.slowBleed},
+          {label:'No volume decline (still selling)',pass:!I.volDecline&&I.rSell>55},
+          {label:'RSI low, no divergence',       pass:I.rsiL<35&&!I.macdDiv},
+          {label:'No rejection wicks',           pass:!I.loWick},
+        ];
+        sc=(I.slowBleed?35:0)+(!I.volDecline&&I.rSell>55?25:0)+(I.rsiL<35&&!I.macdDiv?25:0)+(!I.loWick?15:0);
+        break;
+      case 5: // Capitulation Dump
+        checks=[
+          {label:'SPI spike > 75 (dump confirmed)',pass:I.bigDump},
+          {label:'Peak sell% > 80%',             pass:I.pSell>80},
+          {label:'Sell pressure now falling',    pass:I.sellFalling},
+          {label:'Volume declining post-dump',   pass:I.volDecline},
+          {label:'RSI extreme oversold',         pass:I.rsiL<25},
+        ];
+        sc=(I.bigDump?30:0)+(I.pSell>80?20:0)+(I.sellFalling?20:0)+(I.volDecline?15:0)+(I.rsiL<25?15:0);
+        break;
+      case 6: // Staircase Down — BEARISH
+        checks=[
+          {label:'Staircase pattern (lower highs)',pass:I.staircaseDown},
+          {label:'Sell pressure NOT falling',    pass:!I.sellFalling},
+          {label:'OBV declining',                pass:!I.obvRising},
+          {label:'No MACD divergence',           pass:!I.macdDiv},
+          {label:'Drop > 70% from ATH',          pass:I.drop>70},
+        ];
+        sc=(I.staircaseDown?30:0)+(!I.sellFalling?20:0)+(!I.obvRising?20:0)+(!I.macdDiv?15:0)+(I.drop>70?15:0);
+        break;
+      case 7: // Liquidity Grab
+        checks=[
+          {label:'Liquidity grab wick detected', pass:I.liqGrab},
+          {label:'Lower-wick rejection (≥2)',    pass:I.loWick},
+          {label:'Price snapped above support',  pass:I.priceRecovering},
+          {label:'Stoch RSI < 20 (extreme)',     pass:I.stochL<20},
+          {label:'OBV rising post-grab',         pass:I.obvRising},
+        ];
+        sc=(I.liqGrab?25:0)+(I.loWick?25:0)+(I.priceRecovering?15:0)+(I.stochL<20?20:0)+(I.obvRising?15:0);
+        break;
+      case 8: // Double Bottom
+        checks=[
+          {label:'Double bottom confirmed',      pass:I.doubleBottom},
+          {label:'2nd test on lower volume',     pass:I.dblBotVolDiv},
+          {label:'OBV rising (accumulation)',    pass:I.obvRising},
+          {label:'MACD histogram diverging',     pass:I.macdDiv},
+          {label:'Stoch RSI < 25',               pass:I.stochL<25},
+        ];
+        sc=(I.doubleBottom?35:0)+(I.dblBotVolDiv?20:0)+(I.obvRising?20:0)+(I.macdDiv?15:0)+(I.stochL<25?10:0);
+        break;
+      case 9: // Bear Flag Break — BEARISH
+        checks=[
+          {label:'Tight consolidation (flag)',   pass:I.tightConsolidation},
+          {label:'Breaking lower now',           pass:I.breakingLower},
+          {label:'OBV NOT rising',               pass:!I.obvRising},
+          {label:'Sell% elevated > 65%',         pass:I.rSell>65},
+        ];
+        sc=(I.tightConsolidation?30:0)+(I.breakingLower?25:0)+(!I.obvRising?20:0)+(I.rSell>65?25:0);
+        break;
+      case 10: // High-TF Accumulation
+        checks=[
+          {label:'High-TF volume stable',        pass:I.hiTFStable},
+          {label:'Volume declining (quiet base)', pass:I.volDecline},
+          {label:'OBV rising (smart money)',      pass:I.obvRising},
+          {label:'Drop > 60% from ATH',           pass:I.drop>60},
+          {label:'Stoch RSI < 30',                pass:I.stochL<30},
+        ];
+        sc=(I.hiTFStable?35:0)+(I.volDecline?15:0)+(I.obvRising?20:0)+(I.drop>60?15:0)+(I.stochL<30?15:0);
+        break;
+      case 11: // Post-Rug Stabilize
+        checks=[
+          {label:'Massive drop > 80% from ATH',  pass:I.drop>80},
+          {label:'Volume now stable/quiet',       pass:I.hiTFStable},
+          {label:'Sell pressure falling',         pass:I.sellFalling},
+          {label:'Volume declining',              pass:I.volDecline},
+          {label:'OBV stabilizing (not dumping)', pass:I.obvRising||I.volDecline},
+        ];
+        sc=(I.drop>80?25:0)+(I.hiTFStable?20:0)+(I.sellFalling?25:0)+(I.volDecline?20:0)+((I.obvRising||I.volDecline)?10:0);
+        break;
+      case 12: // Wyckoff Spring
+        checks=[
+          {label:'Spring wick below support',    pass:I.springWick},
+          {label:'Price snapped back above',     pass:I.springConfirmed},
+          {label:'Sell pressure falling',        pass:I.sellFalling},
+          {label:'OBV rising (markup phase)',    pass:I.obvRising},
+          {label:'Stoch RSI < 20',               pass:I.stochL<20},
+        ];
+        sc=(I.springWick?25:0)+(I.springConfirmed?25:0)+(I.sellFalling?20:0)+(I.obvRising?15:0)+(I.stochL<20?15:0);
+        break;
+      case 13: // Trend Exhaustion Divergence
+        checks=[
+          {label:'MACD bullish divergence',      pass:I.macdBullDiv||I.macdDiv},
+          {label:'RSI bullish divergence',       pass:I.rsiBullDiv||(I.rsiL>I.rsiM)},
+          {label:'Price drop > 50% (mature)',    pass:I.drop>50},
+          {label:'Sell% declining from peak',    pass:I.rSell<I.pSell*0.8},
+          {label:'Volume declining on down',     pass:I.volDecline},
+        ];
+        sc=((I.macdBullDiv||I.macdDiv)?30:0)+((I.rsiBullDiv||(I.rsiL>I.rsiM))?20:0)+(I.drop>50?15:0)+(I.rSell<I.pSell*0.8?20:0)+(I.volDecline?15:0);
+        break;
+    }
+    const passingChecks=checks.filter(c=>c.pass).length;
+    const allChecksPassed=checks.length>0&&passingChecks===checks.length;
+    return{...s, score:Math.min(sc,100), checks, passingChecks, allChecksPassed};
+  }).sort((a,b)=>b.score-a.score);
+}
+
+// ── MTF (derive from candle sub-samples) ──────────────────────────────────
+function calcMTFFromCandles(candles, scenId, currentTF){
+  const tfs=['5m','15m','1h','6h','12h'];
+  return tfs.map(tf=>{
+    const step=tf==='5m'?1:tf==='15m'?3:tf==='1h'?12:tf==='6h'?72:144;
+    const sampled=[];
+    for(let i=0;i<candles.length;i+=step)sampled.push(candles[i]);
+    if(sampled.length<10)return{tf,score:0};
+    const rsi=calcRSI(sampled);
+    const macd=calcMACD(sampled);
+    const obv=calcOBV(sampled);
+    const stoch=calcStochRSI(rsi);
+    const spi=calcSPI(sampled);
+    const I=buildIndicators(sampled,rsi,macd,obv,stoch,spi);
+    let sc=0;
+    if(I.rsiL<30)sc+=20;
+    if(I.stochL<25)sc+=15;
+    if(I.drop>50)sc+=15;
+    if(I.rSell<50)sc+=15;
+    if(I.obvRising)sc+=15;
+    if(I.macdDiv||I.macdBullDiv)sc+=10;
+    if(I.volDecline)sc+=10;
+    return{tf,score:Math.min(sc,100)};
+  });
+}
+
+// ── RENDER CHARTS ─────────────────────────────────────────────────────────
+function renderCharts(){
+  if(!G.data)return;
+  const{candles,labels,rsi,stoch,macd,obv,spi}=G.data;
+  if(G.mainChart){G.mainChart.destroy();G.mainChart=null;}
+  if(G.spiChart){G.spiChart.destroy();G.spiChart=null;}
+  const closes=candles.map(c=>c.close);
+  const colors=candles.map(c=>c.close>=c.open?'rgba(0,223,162,.75)':'rgba(255,61,94,.72)');
+  let mD,mL,mType='line',mBg,mBc;
+  switch(G.view){
+    case'price': mD=closes;mL='Price';mBg='rgba(123,108,240,.12)';mBc='#7b6cf0';el('mainChartTitle').textContent='PRICE ACTION';el('mainBadge').textContent='$'+fp(closes.at(-1));el('mainBadge').className='badge b-b';break;
+    case'volume':mD=candles.map(c=>c.volume);mL='Vol';mType='bar';mBg=colors;el('mainChartTitle').textContent='VOLUME';el('mainBadge').textContent=fmtUSD(candles.at(-1).volume);el('mainBadge').className='badge b-y';break;
+    case'rsi':   mD=rsi;mL='RSI';mBg='rgba(53,184,248,.12)';mBc='#35b8f8';el('mainChartTitle').textContent='RSI (14)';const rv=rsi.filter(v=>v!==null).at(-1)||0;el('mainBadge').textContent=rv.toFixed(1);el('mainBadge').className='badge '+(rv<25?'b-g':rv>70?'b-r':'b-b');break;
+    case'stoch': mD=stoch.K;mL='StochK';mBg='rgba(255,176,32,.12)';mBc='#ffb020';el('mainChartTitle').textContent='STOCH RSI';const sk=stoch.K.filter(v=>v!==null).at(-1)||0;el('mainBadge').textContent=sk.toFixed(1);el('mainBadge').className='badge '+(sk<20?'b-g':sk>80?'b-r':'b-y');break;
+    case'macd':  mD=macd.hist;mL='MACD';mType='bar';mBg=macd.hist.map(v=>v>=0?'rgba(0,223,162,.7)':'rgba(255,61,94,.7)');el('mainChartTitle').textContent='MACD HISTOGRAM';el('mainBadge').textContent='MACD';el('mainBadge').className='badge b-p';break;
+    case'obv':   mD=obv;mL='OBV';mBg='rgba(0,223,162,.12)';mBc='#00dfa2';el('mainChartTitle').textContent='ON-BALANCE VOLUME';const oL=obv.at(-1),oP=obv.at(-10)||0;el('mainBadge').textContent=oL>oP?'Rising':'Falling';el('mainBadge').className='badge '+(oL>oP?'b-g':'b-r');break;
+  }
+  const isBar=mType==='bar';
+  G.mainChart=new Chart(el('mainChart').getContext('2d'),{
+    type:mType,data:{labels,datasets:[{label:mL,data:mD,borderColor:mBc,backgroundColor:mBg,borderWidth:isBar?0:1.5,pointRadius:0,tension:.3,fill:!isBar,spanGaps:true}]},
+    options:{responsive:true,maintainAspectRatio:false,animation:{duration:300},plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false,callbacks:{label:c=>mL+': '+fp(c.parsed.y)}}},
+      scales:{x:{display:false},y:{grid:{color:'rgba(255,255,255,.03)'},ticks:{color:'#5a6275',font:{family:'Space Mono',size:9},callback:v=>G.view==='volume'?fmtUSD(v):fp(v)}}}}
+  });
+  const spiColors=spi.map(v=>v>65?'rgba(255,61,94,.75)':v>40?'rgba(255,176,32,.7)':'rgba(0,223,162,.65)');
+  const lSpi=spi.at(-1)||0;
+  el('spiBadge').textContent=lSpi>65?'HIGH PRESS':lSpi>40?'MODERATE':'EXHAUSTED';
+  el('spiBadge').className='badge '+(lSpi>65?'b-r':lSpi>40?'b-y':'b-g');
+  G.spiChart=new Chart(el('spiChart').getContext('2d'),{
+    type:'bar',data:{labels,datasets:[{data:spi,backgroundColor:spiColors,borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,animation:{duration:300},plugins:{legend:{display:false}},
+      scales:{x:{display:false},y:{min:0,max:100,grid:{color:'rgba(255,255,255,.03)'},ticks:{color:'#5a6275',font:{family:'Space Mono',size:9}}}}}
+  });
+}
+
+// ── UPDATE ALL PANELS ─────────────────────────────────────────────────────
+function updateAll(){
+  if(!G.data)return;
+  updateMetrics();
+  const sig=updateChecklist();
+  updateBanner(sig);
+  updateGauge();
+  updateOB();
+  updateVolProfile();
+  updateMTF();
+  updateScenGrid();
+  addAlert(sig);
+  el('lastUpdate').textContent=(G.isLive?'Live: ':'Sim: ')+now();
+}
+
+function updateMetrics(){
+  const{candles,ath,rsi,stoch,vwap,pair,sellPctLive}=G.data;
+  const last=candles.at(-1),prev=candles.at(-2);
+  const pct=((last.close-prev.close)/prev.close)*100;
+  const drop=((ath-last.close)/ath)*100;
+  const rsiL=rsi.filter(v=>v!==null).at(-1)||50;
+  const stochL=stoch.K.filter(v=>v!==null).at(-1)||50;
+  const vwapL=vwap.at(-1)||last.close;
+  const vwapD=((last.close-vwapL)/vwapL)*100;
+  const vol24=parseFloat(pair?.volume?.h24||0);
+  const exh=Math.max(0,Math.min(100,100-(sellPctLive-20)*1.2));
+
+  sm('mPrice','$'+fp(last.close),pct>=0?'var(--ac)':'var(--dg)');
+  el('mPriceSub').innerHTML='<span class="'+(pct>=0?'up':'down')+'">'+(pct>=0?'▲':'▼')+Math.abs(pct).toFixed(2)+'%</span>';
+  sm('mDrop','-'+drop.toFixed(1)+'%','var(--dg)');
+  el('mDropSub').textContent='from range high $'+fp(ath);
+  sm('mRSI',rsiL.toFixed(1),rsiL<25?'var(--ac)':rsiL>70?'var(--dg)':'var(--tx)');
+  el('mRSISub').innerHTML=rsiL<25?'<span class="up">Extreme oversold</span>':rsiL>70?'<span class="down">Overbought</span>':'<span class="neutral">Neutral</span>';
+  sm('mStoch',stochL.toFixed(1),stochL<20?'var(--ac)':stochL>80?'var(--dg)':'var(--tx)');
+  el('mStochSub').innerHTML=stochL<20?'<span class="up">Double oversold</span>':stochL>80?'<span class="down">Overbought</span>':'<span class="neutral">Neutral</span>';
+  sm('mVol',fmtUSD(vol24),'var(--tx)');
+  el('mVolSub').textContent='24h volume';
+  sm('mExh',Math.round(exh).toString(),exh>65?'var(--ac)':exh>40?'var(--wn)':'var(--dg)');
+  el('mExhSub').innerHTML=exh>65?'<span class="up">Sellers exhausted</span>':exh>40?'<span class="neutral">Moderating</span>':'<span class="down">Active selling</span>';
+  sm('mVwap',vwapD.toFixed(1)+'%',vwapD<-30?'var(--ac)':vwapD>10?'var(--dg)':'var(--tx)');
+  el('mVwapSub').innerHTML=vwapD<-30?'<span class="up">Extreme -dev</span>':vwapD>0?'<span class="down">Above VWAP</span>':'<span class="neutral">Below VWAP</span>';
+  const liq=parseFloat(pair?.liquidity?.usd||0);
+  sm('mLiq',fmtUSD(liq),liq>1e6?'var(--ac)':liq<1e5?'var(--dg)':'var(--wn)');
+  el('mLiqSub').innerHTML=liq>1e6?'<span class="up">Deep liquidity</span>':liq<1e5?'<span class="down">Low liquidity</span>':'<span class="neutral">Medium liquidity</span>';
+}
+
+function updateChecklist(){
+  const{candles,ath,rsi,stoch,macd,obv,vwap,spi,pair,sellPctLive,scenScores}=G.data;
+  const top=scenScores[0]; // highest-scoring scenario drives the gate
+
+  // Build the shared indicator snapshot
+  const I=buildIndicators(candles,rsi,macd,obv,stoch,spi);
+
+  // ── Universal 10 checks (always shown) ───────────────────────────────────
+  const rsiT    = parseInt(el('rsiT').value);
+  const dropT   = parseInt(el('dropT').value);
+  const stochTh = parseInt(el('stochT').value);
+  const vwapTh  = parseInt(el('vwapT').value);
+  const obvBars = parseInt(el('obvT').value);
+
+  const vwapL  = vwap.at(-1)||I.last.close;
+  const vwapD  = ((I.last.close-vwapL)/vwapL)*100;
+  const obvRiseNBars = obv.slice(-obvBars).reduce((a,b)=>a+b,0)>0;
+  const buys   = parseFloat(pair?.txns?.h24?.buys||0);
+  const sells  = parseFloat(pair?.txns?.h24?.sells||0);
+  // Signal 10: use real txn buy>sell if available, otherwise OBV slope as proxy
+  const buysDominate = buys>0 ? buys>sells : I.obvRising;
+  const s10Label = buys>0 ? (buys+'B / '+sells+'S') : (I.obvRising?'OBV proxy: Rising':'OBV proxy: Falling');
+
+  const universalSigs=[
+    {n:1, on:I.rsiL<=rsiT,           v:I.rsiL.toFixed(1)},
+    {n:2, on:I.stochL<stochTh,        v:I.stochL.toFixed(1)},
+    {n:3, on:I.volDecline,             v:I.volDecline?'Yes':'No'},
+    {n:4, on:I.sellFalling,            v:I.rSell.toFixed(0)+'% / '+I.eSell.toFixed(0)+'%'},
+    {n:5, on:I.drop>=dropT,            v:'-'+I.drop.toFixed(0)+'%'},
+    {n:6, on:I.macdDiv||I.macdBullDiv, v:(I.macdDiv||I.macdBullDiv)?'Diverging':'None'},
+    {n:7, on:obvRiseNBars,             v:obvRiseNBars?'Rising':'Falling'},
+    {n:8, on:I.loWick,                 v:I.loWickCandles+'wicks'},
+    {n:9, on:Math.abs(vwapD)>=vwapTh,  v:vwapD.toFixed(0)+'%'},
+    {n:10,on:buysDominate,             v:s10Label},
+  ];
+
+  let universalActive=0;
+  universalSigs.forEach(s=>{
+    el('s'+s.n+'d').className='chk-dot '+(s.on?'on':'off');
+    el('s'+s.n+'v').textContent=s.v;
+    if(s.on)universalActive++;
+  });
+
+  // ── Scenario-specific gate ────────────────────────────────────────────────
+  // ALL checks for the top scenario must pass for a confirmed bottom.
+  // For bearish scenarios, ALL checks passing means "confirmed danger — no bottom".
+  const scenChecks = top.checks||[];
+  const scenAllPass = top.allChecksPassed;
+  const scenPassCount = top.passingChecks;
+  el('sigCount').textContent=`(${universalActive}/10 universal · ${scenPassCount}/${scenChecks.length} ${top.name})`;
+
+  // ── Final verdict ─────────────────────────────────────────────────────────
+  const minSig=parseInt(el('minSigT').value);
+  let strength,text,emoji,conf;
+
+  if(top.bottom){
+    // BULLISH scenario: need universal signals + ALL scenario checks to pass
+    if(universalActive>=8&&scenAllPass){
+      strength='strong'; text='BOTTOM CONFIRMED — All checks passed'; emoji='🎯';
+      conf=78+universalActive*2;
+    } else if(universalActive>=6&&scenAllPass){
+      strength='strong'; text='HIGH-CONFIDENCE BOTTOM — Scenario fully confirmed'; emoji='🟢';
+      conf=65+universalActive*2;
+    } else if(universalActive>=minSig&&scenPassCount>=Math.ceil(scenChecks.length*0.6)){
+      strength='watch'; text='POSSIBLE BOTTOM — Scenario partially confirmed'; emoji='📡';
+      conf=40+universalActive*4;
+    } else if(universalActive>=3||scenPassCount>=2){
+      strength='weak'; text='EARLY EXHAUSTION — Scenario checks incomplete'; emoji='⚠️';
+      conf=18+universalActive*4;
+    } else {
+      strength='bear'; text='SELL PRESSURE ACTIVE — Avoid entry'; emoji='📉';
+      conf=universalActive*8;
+    }
+  } else {
+    // BEARISH scenario (DCB, Slow Bleed, Staircase, Bear Flag)
+    if(scenAllPass){
+      strength='bear'; text='BEARISH PATTERN CONFIRMED — '+top.name; emoji='🚨';
+      conf=0; // 0% bottom confidence when bearish scenario fully confirmed
+    } else if(scenPassCount>=Math.ceil(scenChecks.length*0.5)){
+      strength='bear'; text='LIKELY BEARISH — '+top.name+' forming'; emoji='⛔';
+      conf=Math.max(0,20-scenPassCount*4);
+    } else {
+      strength='weak'; text='MIXED SIGNALS — '+top.name+' possible'; emoji='⚠️';
+      conf=universalActive*5;
+    }
+  }
+
+  conf=Math.min(Math.max(conf,0),95);
+
+  // MTF penalty: if fewer than 2 TFs agree, cap confidence
+  const mtfBull=(G.data.mtf||[]).filter(m=>m.score>50).length;
+  if(mtfBull<=1&&conf>40) conf=Math.round(conf*0.6);
+
+  return{active:universalActive, strength, text, emoji, conf, top, scenChecks, scenPassCount, scenAllPass};
+}
+
+function updateBanner(r){
+  const{active,strength,text,emoji,conf,top,scenChecks,scenPassCount,scenAllPass}=r;
+  el('signalBanner').className='sig-banner '+strength;
+  el('sigEmoji').textContent=emoji;
+  const st=el('sigText');st.textContent=text;st.className='sig-text '+strength;
+  const gateStatus=top.bottom
+    ?(scenAllPass?'— scenario gate PASSED':`— scenario gate ${scenPassCount}/${scenChecks.length} checks`)
+    :(scenAllPass?'— BEARISH confirmed':`— bearish gate ${scenPassCount}/${scenChecks.length}`);
+  el('sigSub').textContent=`Pattern: ${top.name} ${gateStatus} | ${active}/10 universal | Risk: ${top.risk.toUpperCase()}`;
+  const fill=el('confFill');fill.style.width=conf+'%';
+  fill.style.background=strength==='strong'?'var(--ac)':strength==='watch'?'var(--in)':strength==='weak'?'var(--wn)':'var(--dg)';
+  const pctEl=el('confPct');pctEl.textContent=conf+'%';pctEl.style.color=fill.style.background;
+  const tagColor=top.bottom?(strength==='strong'?'rgba(0,223,162,.08)':'rgba(255,176,32,.08)'):'rgba(255,61,94,.08)';
+  const tagBorder=top.bottom?(strength==='strong'?'rgba(0,223,162,.25)':'rgba(255,176,32,.25)'):'rgba(255,61,94,.25)';
+  const tagText=top.bottom?(strength==='strong'?'var(--ac)':'var(--wn)'):'var(--dg)';
+  el('scenarioTag').textContent=`${top.name} · ${top.score}% · ${scenPassCount}/${scenChecks.length}✓`;
+  el('scenarioTag').style.cssText=`background:${tagColor};border-color:${tagBorder};color:${tagText}`;
+}
+
+function updateGauge(){
+  const{sellPctLive}=G.data;
+  const exh=Math.max(0,Math.min(100,100-(sellPctLive-20)*1.2));
+  const arc=el('gaugeArc');
+  arc.style.strokeDashoffset=251.3-(251.3*exh/100);
+  arc.style.stroke=exh>65?'#00dfa2':exh>40?'#ffb020':'#ff3d5e';
+  el('gaugeNum').textContent=Math.round(exh);
+  el('gaugeStatus').textContent=exh>65?'✓ Sellers exhausted — reversal likely':exh>40?'~ Sell pressure moderating':'✗ Active sell pressure — stay out';
+}
+
+function updateOB(){
+  const{pair}=G.data;
+  const buys=parseFloat(pair?.txns?.h24?.buys||0);
+  const sells=parseFloat(pair?.txns?.h24?.sells||0);
+  const total=buys+sells;
+  const bp=total>0?Math.round((buys/total)*100):50;
+  const sp=100-bp;
+  el('obBuy').style.width=bp+'%';el('obBuy').textContent=bp+'%';
+  el('obSell').style.width=sp+'%';el('obSell').textContent=sp+'%';
+  const imb=bp-50;
+  el('obStatus').textContent=
+    total===0?'No txn data from DexScreener':
+    imb>15?`✓ Buyers dominating — ${buys}B / ${sells}S txns (24h)`:
+    imb>0?`~ Slight buy edge — ${buys}B / ${sells}S`:
+    imb>-15?`~ Slight sell edge — ${buys}B / ${sells}S`:
+    `✗ Sellers control — ${buys}B / ${sells}S txns`;
+  el('obStatus').style.color=imb>15?'var(--ac)':imb<-15?'var(--dg)':'var(--wn)';
+}
+
+function updateVolProfile(){
+  const{candles}=G.data;
+  const pr=candles.map(c=>c.close),minP=Math.min(...pr),maxP=Math.max(...pr);
+  const N=7,step=(maxP-minP)/N||minP*.01;
+  const bkts=Array.from({length:N},(_,i)=>({low:minP+i*step,bv:0,sv:0}));
+  candles.forEach(c=>{
+    const idx=Math.min(Math.floor((c.close-minP)/(step+1e-18)),N-1);
+    if(idx>=0){const sv=c.volume*c.sellPct/100;bkts[idx].bv+=c.volume-sv;bkts[idx].sv+=sv;}
+  });
+  const maxT=Math.max(...bkts.map(b=>b.bv+b.sv))||1;
+  const con=el('volProfile');con.innerHTML='';
+  [...bkts].reverse().forEach(b=>{
+    const tot=b.bv+b.sv,bw=(b.bv/maxT*100).toFixed(0),sw=(b.sv/maxT*100).toFixed(0);
+    const row=document.createElement('div');row.className='vp-row';
+    row.innerHTML=`<div class="vp-price">$${fp(b.low)}</div><div class="vp-track"><div class="vp-b" style="width:${bw}%"></div><div class="vp-s" style="width:${sw}%"></div></div><div class="vp-n">${fmtUSD(tot)}</div>`;
+    con.appendChild(row);
+  });
+}
+
+function updateMTF(){
+  const{mtf,tf:cur}=G.data;
+  const con=el('mtfItems');con.innerHTML='';
+  mtf.forEach(m=>{
+    const col=m.score>65?'var(--ac)':m.score>40?'var(--wn)':'var(--dg)';
+    const st=m.score>65?'✓ Bottom':m.score>40?'~ Watch':'✗ Sell';
+    const active=m.tf===cur;
+    const div=document.createElement('div');div.className='mtf-item';
+    div.style.borderColor=active?'var(--ac2)':'';
+    div.innerHTML=`<span class="mtf-tf" style="color:${active?'var(--tx)':'var(--mt)'}">${m.tf}</span><div class="mtf-bar-wrap"><div class="mtf-bar-fill" style="width:${m.score}%;background:${col}"></div></div><span class="mtf-pct" style="color:${col};font-family:var(--mono);font-size:10px">${m.score}%</span><span class="mtf-status" style="color:${col};font-size:10px">${st}</span>`;
+    con.appendChild(div);
+  });
+  const bull=mtf.filter(m=>m.score>50).length;
+  const avg=Math.round(mtf.reduce((a,m)=>a+m.score,0)/mtf.length);
+  el('mtfInfo').textContent=`${bull}/5 TFs bullish · avg ${avg}%`;
+}
+
+function updateScenGrid(){
+  const{scenScores}=G.data;
+  const grid=el('scenGrid');grid.innerHTML='';
+  scenScores.forEach((s,i)=>{
+    const isTop=i===0;
+    const card=document.createElement('div');
+    card.className='scen-card'+(isTop?' top':s.allChecksPassed&&s.bottom?' detected':'');
+    const rc=s.risk==='low'?'var(--ac)':s.risk==='medium'?'var(--wn)':s.risk==='high'?'var(--in)':'var(--dg)';
+    const bc=s.bottom?'var(--ac)':'var(--dg)';
+    const scCol=s.score>60?'var(--ac)':s.score>35?'var(--wn)':'var(--mt)';
+    // Build per-check mini-rows for top scenario or any detected one
+    const showChecks = isTop || s.score>=40;
+    const checksHTML = showChecks && s.checks ? s.checks.map(c=>
+      `<div style="display:flex;align-items:center;gap:5px;font-size:9px;color:${c.pass?'var(--ac)':'var(--mt)'};padding:1px 0">
+        <span style="font-size:8px">${c.pass?'✓':'○'}</span>${c.label}
+      </div>`
+    ).join('') : '';
+    const gateLabel = s.allChecksPassed
+      ? `<span style="color:${s.bottom?'var(--ac)':'var(--dg)'}">● ALL ${s.checks?.length||0} checks pass</span>`
+      : `<span style="color:var(--mt)">${s.passingChecks}/${s.checks?.length||0} checks</span>`;
+    card.innerHTML=`
+      <div class="scen-name">${s.name}<span style="font-family:var(--mono);font-size:10px;color:${scCol}">${s.score}%</span></div>
+      <div class="scen-desc">${s.desc}</div>
+      ${checksHTML ? `<div style="margin:5px 0 3px;border-top:1px solid var(--bd);padding-top:4px">${checksHTML}</div>` : ''}
+      <div class="scen-foot" style="display:flex;justify-content:space-between;align-items:center">
+        <span style="color:${bc}">${s.bottom?'✓ Bottom':'✗ No bottom'}</span>
+        ${gateLabel}
+        <span style="color:${rc}">${s.risk}</span>
+      </div>`;
+    grid.appendChild(card);
+  });
+}
+
+function addAlert(r){
+  const{active,strength,conf,top,scenChecks,scenPassCount,scenAllPass}=r;
+  const{candles,ath,rsi,mtf,tf,pair,isLive}=G.data;
+  const last=candles.at(-1);
+  const time=now();
+  const log=el('alertLog');
+  const msgs=[];
+
+  // Primary verdict
+  if(strength==='strong'&&scenAllPass)
+    msgs.push({c:'al-green',m:`🎯 BOTTOM [${tf}]: ${active}/10 universal + ALL ${scenChecks.length} ${top.name} checks passed · ${conf}% · $${fp(last.close)}`});
+  else if(strength==='strong')
+    msgs.push({c:'al-green',m:`🟢 BOTTOM [${tf}]: ${active}/10 universal · scenario ${scenPassCount}/${scenChecks.length} · ${conf}% · ${top.name}`});
+  else if(strength==='watch')
+    msgs.push({c:'al-blue',m:`📡 WATCH [${tf}]: ${active}/10 · scenario ${scenPassCount}/${scenChecks.length} checks · ${conf}% · Await confirmation`});
+  else if(strength==='weak')
+    msgs.push({c:'al-yellow',m:`⚠️ EARLY [${tf}]: ${active}/10 · scenario ${scenPassCount}/${scenChecks.length} · Exhaustion forming, not confirmed`});
+  else if(scenAllPass&&!top.bottom)
+    msgs.push({c:'al-red',m:`🚨 BEARISH CONFIRMED [${tf}]: ALL ${scenChecks.length} ${top.name} checks pass · ${conf}% bottom confidence — AVOID`});
+  else
+    msgs.push({c:'al-red',m:`⛔ SELL ACTIVE [${tf}]: ${active}/10 · ${top.name} · ${conf}% — no entry`});
+
+  // Scenario gate detail
+  if(!scenAllPass&&scenChecks.length>0){
+    const failing=scenChecks.filter(c=>!c.pass).map(c=>c.label);
+    msgs.push({c:top.bottom?'al-yellow':'al-red',
+      m:`${top.bottom?'⚠️':'🚫'} ${top.name} gate: failing — ${failing.slice(0,3).join(' · ')}${failing.length>3?` +${failing.length-3} more`:''}`});
+  }
+
+  // Bearish scenario warning
+  if(!top.bottom&&scenPassCount>=2)
+    msgs.push({c:'al-red',m:`⚠️ PATTERN RISK: "${top.name}" — bearish scenario (${scenPassCount}/${scenChecks.length} confirmed). High probability of continuation lower.`});
+
+  // MTF confluence
+  const bull=(mtf||[]).filter(m=>m.score>60).length;
+  if(bull>=4)msgs.push({c:'al-green',m:`✓ MTF CONFLUENCE: ${bull}/5 timeframes confirm bottom signal`});
+  else if(bull<=1)msgs.push({c:'al-red',m:`✗ MTF: Only ${bull}/5 TFs bullish — lower TF signal not confirmed by higher TFs`});
+
+  if(!isLive)msgs.push({c:'al-yellow',m:`ℹ️ Reconstructed data — deploy with CORS proxy for full live OHLCV`});
+  msgs.push({c:'al-gray',m:`ℹ️ ${pair?.baseToken?.symbol||'?'}/${pair?.quoteToken?.symbol||'?'} · ${pair?.chainId||''} · ${tf} · bottomradar.io`});
+
+  msgs.forEach(m=>{
+    const div=document.createElement('div');div.className='al-row '+m.c;
+    div.innerHTML=`<div class="al-time">${time}</div><div class="al-msg">${m.m}</div>`;
+    log.prepend(div);
+  });
+  while(log.children.length>20)log.removeChild(log.lastChild);
+}
+
+function setView(v,btn){
+  G.view=v;
+  document.querySelectorAll('.cb').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  renderCharts();
+}
+
+function onTFChange(tf){
+  if(G.pairInfo) runLiveAnalysis(G.pairInfo);
+  else if(G.data) updateAll();
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────
+window.addEventListener('load',()=>{
+  // Focus search
+  el('tokenInput').focus();
+});
+</script>
+</body>
+</html>
